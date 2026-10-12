@@ -4,12 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.example.supplychain.common.Result;
 import com.example.supplychain.entity.User;
 import com.example.supplychain.mapper.UserMapper;
+import com.example.supplychain.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 
@@ -32,6 +30,24 @@ public class UserController {
         user.setUpdateTime(LocalDateTime.now());
         userMapper.insert(user);
         return Result.success("注册成功");
+    }
+    @PostMapping("/login")
+    public Result<String> login(@RequestBody User user){
+        User dbUser = userMapper.selectOne(
+                new LambdaQueryWrapper<User>().eq(User::getUsername, user.getUsername())
+        );
+        if (dbUser == null) {
+            return Result.error("用户不存在");
+        }
+        if (!encoder.matches(user.getPassword(), dbUser.getPassword())) {
+            return Result.error("密码错误");
+        }
+        String token = JwtUtil.generateToken(dbUser.getId());
+        return Result.success(token);
+    }
+    @GetMapping("/test")
+    public Result<String> test() {
+        return Result.success("ok");
     }
 
 
