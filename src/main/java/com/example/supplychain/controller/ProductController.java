@@ -6,16 +6,24 @@ import com.example.supplychain.common.Result;
 import com.example.supplychain.entity.Product;
 import com.example.supplychain.mapper.ProductMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/product")
 public class ProductController {
     @Autowired
     private ProductMapper productMapper;
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @PostMapping
     public Result<String> addProduct(@RequestBody Product product) {
@@ -56,6 +64,17 @@ public class ProductController {
         Page<Product> p = new Page<>(page, size);
         productMapper.selectPage(p, null);
         return Result.success(p);
-
+    }
+    @GetMapping("/hot")
+    public Result<List<Product>> getHotProducts() throws Exception {
+    String key="hot:products";
+    String json = stringRedisTemplate.opsForValue().get(key);
+    if(json != null) {
+        List<Product>list=objectMapper.readValue(json, new TypeReference<List<Product>>() {});
+        return Result.success(list);
+    }
+    List<Product> list = productMapper.selectList(new LambdaQueryWrapper<Product>().eq(Product::getStatus, 1));
+    stringRedisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(list),30, TimeUnit.MINUTES);
+    return Result.success(list);
     }
 }
