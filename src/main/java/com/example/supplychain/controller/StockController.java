@@ -35,4 +35,19 @@ public class StockController {
         stockLogMapper.insert(new StockLog(null, stock.getProductId(), stock.getQuantity(), 1, null, LocalDateTime.now(), null));
         return Result.success(dbStock);
     }
+    @PostMapping("/out")
+    @Transactional(rollbackFor = Exception.class)
+    public Result<Stock> stockOut(@RequestBody Stock stock) {
+        Stock dbStock = stockMapper.selectOne(new LambdaQueryWrapper<Stock>().eq(Stock::getProductId, stock.getProductId()).last("FOR UPDATE"));
+        if (dbStock == null) {
+            return Result.error("库存不存在");
+        }
+        if (dbStock.getQuantity() < stock.getQuantity()) {
+            return Result.error("库存不足");
+        }
+        dbStock.setQuantity(dbStock.getQuantity() - stock.getQuantity());
+        stockMapper.updateById(dbStock);
+        stockLogMapper.insert(new StockLog(null, stock.getProductId(), -stock.getQuantity(), 2, null, LocalDateTime.now(), null));
+        return Result.success(dbStock);
+    }
 }
