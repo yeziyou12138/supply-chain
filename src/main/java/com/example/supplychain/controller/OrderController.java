@@ -14,14 +14,14 @@ import com.example.supplychain.util.JwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/order")
@@ -34,6 +34,15 @@ public class OrderController {
     private StockMapper stockMapper;
     @Autowired
     private StockLogMapper stockLogMapper;
+
+    private static final Map<Integer, List<Integer>> TRANSITIONS=Map.of(
+            1, List.of(2,5),
+            2, List.of(3),
+            3, List.of(4),
+            4, List.of(),
+            5, List.of()
+    );
+
 
     @Transactional
     @PostMapping
@@ -61,4 +70,22 @@ public class OrderController {
         orderMapper.insert(newOrder);
         return Result.success(newOrder);
     }
+
+    @PutMapping("/{orderNo}")
+    public Result<Order>updateOrder(@PathVariable String orderNo, @RequestBody Map<String, Integer>body){
+        Integer targetStatus = body.get("status");
+        Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>().eq(Order::getOrderNo, orderNo));
+        if (order == null) {
+            return Result.error("订单不存在");
+            }
+        List<Integer> allowed = TRANSITIONS.get(order.getStatus());
+        if (allowed == null || !allowed.contains(targetStatus)) {
+            return Result.error("非法状态流转");
+        }
+        order.setStatus(targetStatus);
+        order.setUpdateTime(LocalDateTime.now());
+        orderMapper.updateById(order);
+        return Result.success(order);
+    }
+
 }
