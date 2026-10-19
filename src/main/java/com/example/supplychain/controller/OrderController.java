@@ -2,14 +2,8 @@ package com.example.supplychain.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.example.supplychain.common.Result;
-import com.example.supplychain.entity.Order;
-import com.example.supplychain.entity.Product;
-import com.example.supplychain.entity.Stock;
-import com.example.supplychain.entity.StockLog;
-import com.example.supplychain.mapper.OrderMapper;
-import com.example.supplychain.mapper.ProductMapper;
-import com.example.supplychain.mapper.StockLogMapper;
-import com.example.supplychain.mapper.StockMapper;
+import com.example.supplychain.entity.*;
+import com.example.supplychain.mapper.*;
 import com.example.supplychain.util.JwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +31,8 @@ public class OrderController {
     private StockLogMapper stockLogMapper;
     @Autowired
     private StringRedisTemplate redisTemplate;
+    @Autowired
+    private LogisticsMapper logisticsMapper;
 
     private static final Map<Integer, List<Integer>> TRANSITIONS=Map.of(
             1, List.of(2,5),
@@ -105,6 +101,12 @@ public class OrderController {
         List<Integer> allowed = TRANSITIONS.get(order.getStatus());
         if (allowed == null || !allowed.contains(targetStatus)) {
             return Result.error("非法状态流转");
+        }
+        if(targetStatus == 3){
+            Logistics logistics = logisticsMapper.selectOne(new LambdaQueryWrapper<Logistics>().eq(Logistics::getOrderNo, orderNo));
+            if (logistics == null) {
+                logisticsMapper.insert(new Logistics(null, orderNo, "LG"+System.currentTimeMillis(), 1, LocalDateTime.now().plusDays(3), 0, LocalDateTime.now(), LocalDateTime.now(), null));
+            }
         }
         order.setStatus(targetStatus);
         order.setUpdateTime(LocalDateTime.now());
