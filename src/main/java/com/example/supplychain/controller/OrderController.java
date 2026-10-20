@@ -90,7 +90,7 @@ public class OrderController {
             throw e;
         }
     }
-
+@Transactional
     @PutMapping("/{orderNo}")
     public Result<Order>updateOrder(@PathVariable String orderNo, @RequestBody Map<String, Integer>body){
         Integer targetStatus = body.get("status");
@@ -107,6 +107,13 @@ public class OrderController {
             if (logistics == null) {
                 logisticsMapper.insert(new Logistics(null, orderNo, "LG"+System.currentTimeMillis(), 1, LocalDateTime.now().plusDays(3), 0, LocalDateTime.now(), LocalDateTime.now(), null));
             }
+        }
+        if(targetStatus == 5){
+            Stock stock = stockMapper.selectOne(new LambdaQueryWrapper<Stock>().eq(Stock::getProductId, order.getProductId()).last("FOR UPDATE"));
+            stock.setQuantity(stock.getQuantity() + order.getQuantity());
+            stockMapper.updateById(stock);
+            stockLogMapper.insert(new StockLog(null, order.getProductId(), order.getQuantity(), 3, orderNo, LocalDateTime.now(), null));
+
         }
         order.setStatus(targetStatus);
         order.setUpdateTime(LocalDateTime.now());
