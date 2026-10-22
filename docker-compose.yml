@@ -1,0 +1,44 @@
+services:
+  # ===== 1. MySQL 数据库 =====
+  mysql:
+    image: mysql:8.0
+    container_name: supply-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      MYSQL_DATABASE: supply_chain
+    ports:
+      - "3307:3306"          # 本机 3306 被占，映射到 3307（容器内部还是 3306）
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql   # 首次启动自动建六张表
+    healthcheck:             # 健康检查：MySQL 真正就绪前，应用不许启动
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p123456"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ===== 2. Redis 缓存 =====
+  redis:
+    image: redis:7-alpine
+    container_name: supply-redis
+    ports:
+      - "6380:6379"          # 本机 6379 被占，映射到 6380
+
+  # ===== 3. 我们的 Spring Boot 应用 =====
+  app:
+    build: .
+    container_name: supply-app
+    depends_on:
+      mysql:
+        condition: service_healthy    # MySQL 健康了才启动
+      redis:
+        condition: service_started
+    environment:
+      # 容器内访问 MySQL：host 写容器名 mysql（不是 localhost！）
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/supply_chain?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: "123456"
+      # 容器内访问 Redis：host 写容器名 redis
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+    ports:
+      - "8080:8080"
