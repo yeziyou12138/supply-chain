@@ -121,4 +121,29 @@ public class OrderController {
         return Result.success(order);
     }
 
+    // 按订单号查询订单详情
+    @GetMapping("/{orderNo}")
+    public Result<Order> getOrder(@PathVariable String orderNo) {
+        Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>().eq(Order::getOrderNo, orderNo));
+        if (order == null) {
+            return Result.error("订单不存在");
+        }
+        return Result.success(order);
+    }
+
+    // 订单列表：可按状态、订单号过滤，按创建时间倒序
+    @GetMapping("/list")
+    public Result<List<Order>> listOrders(@RequestParam(required = false) Integer status,
+                                          @RequestParam(required = false) String orderNo) {
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        if (status != null) {
+            wrapper.eq(Order::getStatus, status);
+        }
+        if (orderNo != null && !orderNo.isEmpty()) {
+            wrapper.eq(Order::getOrderNo, orderNo);
+        }
+        wrapper.orderByDesc(Order::getCreateTime);
+        return Result.success(orderMapper.selectList(wrapper));
+    }
+
 }
