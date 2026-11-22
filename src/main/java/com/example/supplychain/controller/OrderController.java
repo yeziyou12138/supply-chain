@@ -121,21 +121,28 @@ public class OrderController {
         return Result.success(order);
     }
 
-    // 按订单号查询订单详情
+    // 按订单号查询订单详情（数据权限：只能查自己下的单）
     @GetMapping("/{orderNo}")
-    public Result<Order> getOrder(@PathVariable String orderNo) {
+    public Result<Order> getOrder(@PathVariable String orderNo, HttpServletRequest request) {
+        Long userId = JwtUtil.parseUserId(request.getHeader("Authorization"));
         Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>().eq(Order::getOrderNo, orderNo));
         if (order == null) {
             return Result.error("订单不存在");
         }
+        if (!userId.equals(order.getUserId())) {
+            return Result.error("无权查看该订单");
+        }
         return Result.success(order);
     }
 
-    // 订单列表：可按状态、订单号过滤，按创建时间倒序
+    // 订单列表：只返回当前登录用户自己的订单（数据权限隔离），可按状态、订单号过滤，按创建时间倒序
     @GetMapping("/list")
     public Result<List<Order>> listOrders(@RequestParam(required = false) Integer status,
-                                          @RequestParam(required = false) String orderNo) {
+                                          @RequestParam(required = false) String orderNo,
+                                          HttpServletRequest request) {
+        Long userId = JwtUtil.parseUserId(request.getHeader("Authorization"));
         LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Order::getUserId, userId);
         if (status != null) {
             wrapper.eq(Order::getStatus, status);
         }

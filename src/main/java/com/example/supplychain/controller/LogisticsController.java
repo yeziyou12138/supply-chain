@@ -3,7 +3,11 @@ package com.example.supplychain.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.example.supplychain.common.Result;
 import com.example.supplychain.entity.Logistics;
+import com.example.supplychain.entity.Order;
 import com.example.supplychain.mapper.LogisticsMapper;
+import com.example.supplychain.mapper.OrderMapper;
+import com.example.supplychain.util.JwtUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,6 +19,8 @@ import java.util.Map;
 public class LogisticsController {
     @Autowired
     private LogisticsMapper logisticsMapper;
+    @Autowired
+    private OrderMapper orderMapper;
 
     @PostMapping
     public Result<Logistics> createLogistics(@RequestBody Map<String, String> body) {
@@ -28,7 +34,13 @@ public class LogisticsController {
     }
 
     @GetMapping("/{orderNo}")
-    public Result<Logistics> getLogistics(@PathVariable String orderNo) {
+    public Result<Logistics> getLogistics(@PathVariable String orderNo, HttpServletRequest request) {
+        // 数据权限：物流单归属看订单归属，只能查自己订单对应的物流
+        Long userId = JwtUtil.parseUserId(request.getHeader("Authorization"));
+        Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>().eq(Order::getOrderNo, orderNo));
+        if (order == null || !userId.equals(order.getUserId())) {
+            return Result.error("无权查看该物流单");
+        }
         Logistics logistics = logisticsMapper.selectOne(new LambdaQueryWrapper<Logistics>().eq(Logistics::getOrderNo, orderNo));
         if(logistics == null){
             return Result.error("物流单不存在");
